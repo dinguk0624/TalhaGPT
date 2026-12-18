@@ -1,8 +1,11 @@
-# modules/api_tools.py
+"""Weather information tool."""
 
 import urllib.request
 import urllib.parse
 import json
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 def get_weather(city: str = "Ankara") -> str:
@@ -59,8 +62,6 @@ def get_weather(city: str = "Ankara") -> str:
             f"Nem: %{humidity}"
         )
 
-    except Exception as e:
-        return (
-            f"[Hava Durumu Hatası]: "
-            f"Hava durumu alınamadı: {e}"
-        )
+    except Exception:
+        logger.exception("Weather request failed for city %s", city)
+        return "[Hava Durumu Hatası]: Hava durumu alınamadı."

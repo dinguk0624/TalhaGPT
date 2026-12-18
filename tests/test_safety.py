@@ -1,5 +1,5 @@
-from modules.api_tools import get_weather
-from modules.executor import run_python_code
+from talhagpt.tools.weather import get_weather
+from talhagpt.tools.code_execution import run_python_code
 
 
 def test_weather_rejects_empty_city():

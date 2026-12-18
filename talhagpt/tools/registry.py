@@ -1,20 +1,15 @@
-# core/tools.py
+"""Register the tools exposed to the assistant."""
 
-from modules.system import get_system_status
-from modules.web import fetch_web_page, web_search
-from modules.app_launcher import launch_app
-from modules.api_tools import get_weather
-from modules.journal import save_note
-from modules.image_gen import generate_image
-from modules.vision import capture_screen, analyze_image
-from modules.file_reader import read_local_file, list_directory
-
-from modules.rag import (
-    add_document_to_memory,
-    search_memory,
-)
-
-from .tool_registry import ToolRegistry
+from .apps import launch_app
+from .filesystem import list_directory, read_local_file
+from .image_generation import generate_image
+from .system import get_system_status
+from ..services.notes import save_note
+from ..services.knowledge import add_document_to_memory, search_memory
+from .weather import get_weather
+from .web import fetch_web_page, web_search
+from .vision import capture_screen, analyze_image
+from ..core.tool_registry import ToolRegistry
 
 
 def create_tool_registry() -> ToolRegistry:

@@ -1,6 +1,10 @@
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from ..infrastructure.logging import get_logger
+
+logger = get_logger(__name__)
+
 
 @dataclass
 class Tool:
@@ -15,7 +19,7 @@ class Tool:
 class ToolRegistry:
     """Central registry for managing all TalhaGPT tools."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._tools: dict[str, Tool] = {}
 
     def register(
@@ -106,9 +110,12 @@ class ToolRegistry:
 
         try:
             result = tool.function(**arguments)
-            return "Tool executed successfully but returned no result." if result is None else str(result)
+            if result is None:
+                return "Tool executed successfully but returned no result."
+            return str(result)
         except Exception:
             # Do not expose internal exception details to the model/user.
+            logger.exception("Tool execution failed: %s", name)
             return f"Tool execution error ({name})."
 
     def get_schemas(self) -> list[dict]:

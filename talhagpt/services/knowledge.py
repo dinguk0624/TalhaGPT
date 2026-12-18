@@ -1,7 +1,10 @@
 import hashlib
 import os
 
-from modules.file_reader import _resolve_safe_path
+from ..infrastructure.logging import get_logger
+from ..infrastructure.paths import resolve_project_path
+
+logger = get_logger(__name__)
 
 
 _embedder = None
@@ -14,7 +17,7 @@ def _get_embedder():
     if _embedder is None:
         from sentence_transformers import SentenceTransformer
 
-        print("[RAG] Loading embedding model...")
+        logger.info("Loading text embedding model")
         _embedder = SentenceTransformer("all-MiniLM-L6-v2")
     return _embedder
 
@@ -80,6 +83,7 @@ def _store_chunks(
             documents=chunks, embeddings=embeddings, ids=ids, metadatas=metadatas
         )
     except Exception as exc:
+        logger.exception("Failed to store RAG memory")
         return f"[RAG Error]: Failed to store memory: {type(exc).__name__}"
     return f"[RAG]: Text successfully added to long-term memory. ({len(chunks)} chunks)"
 
@@ -91,9 +95,9 @@ def add_text_to_memory(text: str, source: str = "user_note") -> str:
 
 
 def add_document_to_memory(file_path: str) -> str:
-    path, err = _resolve_safe_path(file_path)
-    if err:
-        return f"[RAG Error]: {err}"
+    path, err = resolve_project_path(file_path)
+    if err or path is None:
+        return f"[RAG Error]: {err or 'File path could not be resolved.'}"
     clean_path = str(path)
 
     try:
@@ -127,7 +131,7 @@ def search_memory(query: str, n_results: int = 4) -> str:
             return "\n---\n".join(documents)
         return "[Memory]: No relevant notes were found. Do not invent remembered information."
     except Exception as exc:
-        print(f"[RAG Search Error]: {type(exc).__name__}")
+        logger.exception("RAG memory search failed")
         return (
             "[Memory]: Search failed. Do not invent remembered information."
         )

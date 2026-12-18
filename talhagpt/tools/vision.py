@@ -1,10 +1,12 @@
 import os
 from datetime import datetime
 
-from config import OLLAMA_HOST, VISION_MODEL
-from modules.file_reader import _resolve_safe_path
+from ..config import OLLAMA_HOST, VISION_MODEL
+from ..infrastructure.logging import get_logger
+from ..infrastructure.paths import resolve_project_path
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+logger = get_logger(__name__)
 
 
 def capture_screen(analyze: bool = False, question: str = "") -> str:
@@ -19,8 +21,9 @@ def capture_screen(analyze: bool = False, question: str = "") -> str:
         analyze = bool(analyze)
     try:
         import pyautogui  # lazy: requires a display only when actually called
-    except Exception as e:
-        return f"[Ekran Görüntüsü Hatası]: pyautogui yüklenemedi ({e})"
+    except Exception:
+        logger.exception("Screen capture dependency is unavailable")
+        return "[Ekran Görüntüsü Hatası]: Ekran yakalama desteği kullanılamıyor."
 
     try:
         os.makedirs("screenshots", exist_ok=True)
@@ -43,15 +46,16 @@ def capture_screen(analyze: bool = False, question: str = "") -> str:
             )
             result += f"\n\n[Görüntü Analizi]:\n{description}"
         return result
-    except Exception as e:
-        return f"[Ekran Görüntüsü Hatası]: {e}"
+    except Exception:
+        logger.exception("Failed to capture screen")
+        return "[Ekran Görüntüsü Hatası]: Ekran görüntüsü alınamadı."
 
 
 def analyze_image(file_path: str, question: str = "Describe this image.") -> str:
     """Send a project-local image to the configured Ollama vision model."""
-    path, err = _resolve_safe_path(file_path)
-    if err:
-        return f"[Görüntü Hatası]: {err}"
+    path, err = resolve_project_path(file_path)
+    if err or path is None:
+        return f"[Görüntü Hatası]: {err or 'Dosya yolu çözümlenemedi.'}"
     if not path.is_file():
         return f"[Görüntü Hatası]: Dosya bulunamadı → {path}"
     if path.suffix.lower() not in IMAGE_EXTENSIONS:
@@ -88,5 +92,6 @@ def analyze_image(file_path: str, question: str = "Describe this image.") -> str
         if not content:
             return "[Görüntü Hatası]: Vision model boş cevap döndü."
         return str(content).strip()
-    except Exception as e:
-        return f"[Görüntü Hatası]: Analiz başarısız ({type(e).__name__}: {e})"
+    except Exception:
+        logger.exception("Image analysis failed for %s", path)
+        return "[Görüntü Hatası]: Görüntü analizi başarısız oldu."

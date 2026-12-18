@@ -1,10 +1,8 @@
-# modules/file_reader.py
 """Safe local file and directory reading for TalhaGPT."""
 
 from __future__ import annotations
 
-import os
-from pathlib import Path
+from ..infrastructure.paths import is_sensitive_path, resolve_project_path
 
 # Hard cap so the model context is not flooded
 MAX_CHARS = 12000
@@ -45,43 +43,11 @@ TEXT_EXTENSIONS = {
     ".sql",
 }
 
-
-def _project_root() -> Path:
-    return Path(__file__).resolve().parent.parent
-
-
-def _resolve_safe_path(file_path: str) -> tuple[Path | None, str | None]:
-    """Resolve path and block traversal outside the project root."""
-    if not file_path or not str(file_path).strip():
-        return None, "[Okuma Hatası]: Dosya yolu boş olamaz."
-
-    clean = str(file_path).strip().strip("'\"")
-    root = _project_root()
-
-    candidate = Path(clean)
-    if not candidate.is_absolute():
-        candidate = root / candidate
-    candidate = candidate.resolve()
-
-    try:
-        candidate.relative_to(root)
-    except ValueError:
-        # Models often emit "/README.md"; treat that as project-relative.
-        retry = (root / Path(clean.lstrip("/\\"))).resolve()
-        try:
-            retry.relative_to(root)
-            candidate = retry
-        except ValueError:
-            return None, "[Okuma Hatası]: Proje dizini dışındaki dosyalara erişim engellendi."
-
-    return candidate, None
-
-
 def read_local_file(file_path: str) -> str:
     """Read a text file under the project directory and return its contents."""
-    path, err = _resolve_safe_path(file_path)
-    if err:
-        return err
+    path, err = resolve_project_path(file_path)
+    if err or path is None:
+        return err or "[Okuma Hatası]: Dosya yolu çözümlenemedi."
 
     if not path.is_file():
         return f"[Okuma Hatası]: Dosya bulunamadı → {path}"
@@ -118,17 +84,19 @@ def read_local_file(file_path: str) -> str:
 
 def list_directory(dir_path: str = ".") -> str:
     """List files and folders under a project-relative path."""
-    path, err = _resolve_safe_path(dir_path or ".")
-    if err:
-        return err
+    path, err = resolve_project_path(dir_path or ".")
+    if err or path is None:
+        return err or "[Liste Hatası]: Klasör yolu çözümlenemedi."
 
     if not path.exists():
         return f"[Liste Hatası]: Klasör bulunamadı → {path}"
     if not path.is_dir():
         return f"[Liste Hatası]: Bu bir klasör değil → {path}"
-
     try:
-        entries = sorted(path.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower()))
+        entries = sorted(
+            (entry for entry in path.iterdir() if not is_sensitive_path(entry)),
+            key=lambda p: (not p.is_dir(), p.name.lower()),
+        )
     except OSError as e:
         return f"[Liste Hatası]: Klasör listelenemedi: {e}"
 

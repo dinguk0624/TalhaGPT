@@ -1,4 +1,3 @@
-# modules/executor.py
 """Code execution is intentionally disabled."""
 
 

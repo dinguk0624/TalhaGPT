@@ -22,6 +22,13 @@ TalhaGPT is a local, terminal-based AI assistant with an agent loop, tool callin
 - Optional text-to-speech
 - Automated tests and GitHub Actions CI/CD
 
+## Architecture
+
+TalhaGPT separates its agent core, tools, services, and shared infrastructure
+while retaining the existing terminal interface. See
+[docs/architecture.md](docs/architecture.md) for package boundaries, error
+handling conventions, and guidance for adding features.
+
 ## Available tools
 
 | Tool | Description |
@@ -199,11 +206,15 @@ Never commit secrets, tokens, private documents, or `.env` files. See [SECURITY.
 
 ```text
 .
-├── core/                 # Agent loop and tool registry
-├── modules/              # Memory, sessions, RAG, web, voice, and system tools
+├── talhagpt/
+│   ├── cli.py            # Application wiring and terminal commands
+│   ├── config.py         # Environment-backed settings
+│   ├── core/             # Agent loop and tool registry
+│   ├── infrastructure/   # Logging and safe path handling
+│   ├── services/         # Memory, sessions, permissions, and RAG
+│   └── tools/            # Local and external tool integrations
 ├── tests/                # Automated tests
-├── main.py               # Interactive application entry point
-├── config.py             # Environment-backed configuration
+├── main.py               # Backward-compatible CLI entry point
 ├── Dockerfile            # TalhaGPT container image
 ├── docker-compose.yml    # TalhaGPT and Ollama services
 └── requirements.txt      # Runtime dependencies

@@ -1,8 +1,8 @@
 import ollama
 
-from config import MODEL_NAME
-from core.agent import Agent
-from core.tools import create_tool_registry
+from talhagpt.config import MODEL_NAME
+from talhagpt.core.agent import Agent
+from talhagpt.tools.registry import create_tool_registry
 
 
 def main():
