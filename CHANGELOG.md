@@ -2,6 +2,15 @@
 
 All notable changes to TalhaGPT are documented here.
 
+## [Unreleased]
+
+### Changed
+- Reorganized the application into `core`, `tools`, `services`, and `infrastructure` packages while preserving the `python main.py` entry point.
+- Added `python -m talhagpt` as an alternative startup command and documented the package boundaries.
+- Standardized application logging and user-facing error handling.
+- Centralized safe project-path checks for file reading, RAG document ingestion, and image analysis.
+- Require confirmation by default for local file access, document indexing, and web requests.
+
 ## [0.3.0] - 2026-09-07
 
 Roadmap complete: permissions, multi-session chats, and local vision.

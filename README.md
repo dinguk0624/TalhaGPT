@@ -51,7 +51,7 @@ handling conventions, and guidance for adding features.
 
 ### Native installation
 
-- Python 3.12 or newer
+- Python 3.11 or newer
 - Ollama
 - At least one Ollama model:
   - `qwen3:8b` for text conversations
@@ -112,6 +112,7 @@ python main.py
 ```
 
 On Windows, use `copy .env.example .env` in Command Prompt or copy the file manually in PowerShell.
+From the repository root, you can also start TalhaGPT with `python -m talhagpt`.
 
 ### Docker Compose
 
@@ -176,9 +177,9 @@ During a conversation, use:
 | `/new [title]` | Create a new session |
 | `/switch <id>` | Switch to another session |
 | `/clear` | Clear the current session memory |
-| `q` or `/exit` | Exit TalhaGPT |
+| `q`, `exit`, or `quit` | Exit TalhaGPT |
 
-Sensitive tools such as application launching and screen capture require confirmation by default. You can change this behavior with `REQUIRE_TOOL_CONFIRM` or the permission commands above.
+By default, application launch, screen/image processing, local file reads and indexing, and web search/page retrieval require confirmation. `REQUIRE_TOOL_CONFIRM=True` (the default) enables interactive approval; when it is disabled, tools with an `ask` policy are denied unless explicitly allowed with `/allow <tool>`. Use `/deny <tool>` to block a tool.
 
 ## Testing
 

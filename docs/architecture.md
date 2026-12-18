@@ -11,6 +11,7 @@ features; it does not copy Open WebUI code or introduce its web stack.
 ```text
 talhagpt/
   cli.py                 # Startup wiring and terminal command handling
+  __main__.py            # python -m talhagpt entry point
   config.py              # Environment-backed application settings and prompt
   core/                  # Agent loop and tool contracts
   infrastructure/        # Logging and safe project-path resolution
