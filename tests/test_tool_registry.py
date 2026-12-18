@@ -1,6 +1,6 @@
 import pytest
 
-from core.tool_registry import ToolRegistry
+from talhagpt.core.tool_registry import ToolRegistry
 
 
 def test_register_and_execute():

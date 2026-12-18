@@ -1,4 +1,4 @@
-# modules/app_launcher.py
+"""Allowlisted application launcher tool."""
 import logging
 import platform
 import subprocess

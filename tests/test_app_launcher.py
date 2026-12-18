@@ -1,7 +1,7 @@
 import inspect
 from unittest.mock import patch
 
-from modules.app_launcher import launch_app
+from talhagpt.tools.apps import launch_app
 
 
 def test_launch_app_parameter_matches_tool_schema():
@@ -12,8 +12,8 @@ def test_launch_app_parameter_matches_tool_schema():
 
 def test_launch_app_allowlist_on_windows():
     with (
-        patch("modules.app_launcher.platform.system", return_value="Windows"),
-        patch("modules.app_launcher.subprocess.Popen") as popen,
+        patch("talhagpt.tools.apps.platform.system", return_value="Windows"),
+        patch("talhagpt.tools.apps.subprocess.Popen") as popen,
     ):
         result = launch_app(app_name="notepad")
 
@@ -23,6 +23,6 @@ def test_launch_app_allowlist_on_windows():
 
 
 def test_unknown_app_is_rejected():
-    with patch("modules.app_launcher.platform.system", return_value="Windows"):
+    with patch("talhagpt.tools.apps.platform.system", return_value="Windows"):
         result = launch_app(app_name="totally-unknown-app")
     assert "izin verilen listede değil" in result

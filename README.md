@@ -1,16 +1,18 @@
 # TalhaGPT
 
-> **A local AI assistant built on top of Ollama and Qwen3:8B.**
+> **A terminal AI assistant with support for Ollama, OpenAI, Anthropic, and OpenAI-compatible model servers.**
 
 TalhaGPT is a local, terminal-based AI assistant with an agent loop, tool calling, persistent memory, retrieval-augmented generation (RAG), web access, streaming responses, optional image generation, vision support, and optional text-to-speech.
 
-**Qwen3:8B is the language model. TalhaGPT is the assistant layer around it.**
+Ollama and Qwen3:8B remain the default local setup. Choose a hosted provider
+or an OpenAI-compatible local server through environment configuration without
+changing TalhaGPT's agent tools, memory, or terminal interface.
 
 [![CI/CD](https://github.com/dinguk0624/TalhaGPT/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/dinguk0624/TalhaGPT/actions/workflows/ci-cd.yml)
 
 ## Features
 
-- Local inference through [Ollama](https://ollama.com/) and Qwen3:8B
+- Model providers: [Ollama](https://ollama.com/), OpenAI, Anthropic, and OpenAI-compatible servers
 - Streaming assistant responses
 - Persistent conversation memory and multiple sessions
 - ChromaDB and Sentence Transformers-based RAG
@@ -21,6 +23,13 @@ TalhaGPT is a local, terminal-based AI assistant with an agent loop, tool callin
 - Optional image generation and vision analysis
 - Optional text-to-speech
 - Automated tests and GitHub Actions CI/CD
+
+## Architecture
+
+TalhaGPT separates its agent core, tools, services, and shared infrastructure
+while retaining the existing terminal interface. See
+[docs/architecture.md](docs/architecture.md) for package boundaries, error
+handling conventions, and guidance for adding features.
 
 ## Available tools
 
@@ -44,9 +53,9 @@ TalhaGPT is a local, terminal-based AI assistant with an agent loop, tool callin
 
 ### Native installation
 
-- Python 3.12 or newer
-- Ollama
-- At least one Ollama model:
+- Python 3.11 or newer
+- Ollama for local chat inference and vision features
+- At least one Ollama model when using Ollama:
   - `qwen3:8b` for text conversations
   - `llava` for vision features
 - Git
@@ -90,7 +99,8 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-Install Ollama from [ollama.com/download](https://ollama.com/download), then download the recommended models:
+For the default local provider, install Ollama from
+[ollama.com/download](https://ollama.com/download), then download the recommended models:
 
 ```bash
 ollama pull qwen3:8b
@@ -105,6 +115,7 @@ python main.py
 ```
 
 On Windows, use `copy .env.example .env` in Command Prompt or copy the file manually in PowerShell.
+From the repository root, you can also start TalhaGPT with `python -m talhagpt`.
 
 ### Docker Compose
 
@@ -142,13 +153,43 @@ Copy `.env.example` to `.env` and adjust the values for your environment:
 
 | Variable | Default | Description |
 |---|---|---|
-| `MODEL_NAME` | `qwen3:8b` | Ollama model used for text conversations |
-| `VISION_MODEL` | `llava` | Ollama model used for image analysis |
-| `OLLAMA_HOST` | `http://localhost:11434` | Ollama server URL; Compose overrides this to `http://ollama:11434` |
+| `AI_PROVIDER` | `ollama` | `ollama`, `openai`, `anthropic`/`claude`, or `openai_compatible` |
+| `MODEL_NAME` | `qwen3:8b` for Ollama | Model ID accepted by the selected provider |
+| `OLLAMA_HOST` | `http://localhost:11434` | Ollama URL; Compose overrides this to `http://ollama:11434` |
+| `OPENAI_API_KEY` | empty | Required when `AI_PROVIDER=openai` |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | OpenAI API base URL |
+| `ANTHROPIC_API_KEY` | empty | Required when `AI_PROVIDER=anthropic` or `claude` |
+| `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | Anthropic API base URL |
+| `OPENAI_COMPATIBLE_BASE_URL` | empty | Required for an OpenAI-compatible server |
+| `OPENAI_COMPATIBLE_API_KEY` | empty | Optional key for an OpenAI-compatible server |
+| `VISION_MODEL` | `llava` | Ollama model used for image analysis, independently of chat provider |
 | `ENABLE_VOICE` | `False` | Enable startup text-to-speech |
 | `TTS_LANGUAGE` | `tr` | Language used by text-to-speech |
 | `REQUIRE_TOOL_CONFIRM` | `True` | Ask before running sensitive tools |
 | `USER_ADDRESS` | empty | Optional preferred name or form of address |
+
+Set `MODEL_NAME` to a model available to the chosen provider. For example:
+
+```dotenv
+# OpenAI
+AI_PROVIDER=openai
+MODEL_NAME=<your-openai-model>
+OPENAI_API_KEY=<your-api-key>
+
+# Anthropic (use this block instead of the OpenAI block)
+AI_PROVIDER=anthropic
+MODEL_NAME=<your-anthropic-model>
+ANTHROPIC_API_KEY=<your-api-key>
+
+# Local OpenAI-compatible server, such as LM Studio or vLLM
+AI_PROVIDER=openai_compatible
+MODEL_NAME=<server-model-id>
+OPENAI_COMPATIBLE_BASE_URL=http://localhost:1234/v1
+```
+
+Chat requests use the selected provider; image analysis continues to use the
+Ollama `VISION_MODEL` at `OLLAMA_HOST`. The OpenAI-compatible adapter targets
+the Chat Completions `/chat/completions` endpoint.
 
 Do not commit `.env` or API keys to the repository. The `.gitignore` file is configured to exclude local environment and runtime data.
 
@@ -159,7 +200,7 @@ During a conversation, use:
 | Command | Description |
 |---|---|
 | `/help` | Show available commands |
-| `/status` | Show model, host, session, and memory information |
+| `/status` | Show provider, model, session, and memory information |
 | `/tools` | List registered tools |
 | `/permissions` | Show tool permission policies |
 | `/allow <tool>` | Always allow a tool |
@@ -169,9 +210,9 @@ During a conversation, use:
 | `/new [title]` | Create a new session |
 | `/switch <id>` | Switch to another session |
 | `/clear` | Clear the current session memory |
-| `q` or `/exit` | Exit TalhaGPT |
+| `q`, `exit`, or `quit` | Exit TalhaGPT |
 
-Sensitive tools such as application launching and screen capture require confirmation by default. You can change this behavior with `REQUIRE_TOOL_CONFIRM` or the permission commands above.
+By default, application launch, screen/image processing, local file reads and indexing, and web search/page retrieval require confirmation. `REQUIRE_TOOL_CONFIRM=True` (the default) enables interactive approval; when it is disabled, tools with an `ask` policy are denied unless explicitly allowed with `/allow <tool>`. Use `/deny <tool>` to block a tool.
 
 ## Testing
 
@@ -199,11 +240,15 @@ Never commit secrets, tokens, private documents, or `.env` files. See [SECURITY.
 
 ```text
 .
-├── core/                 # Agent loop and tool registry
-├── modules/              # Memory, sessions, RAG, web, voice, and system tools
+├── talhagpt/
+│   ├── cli.py            # Application wiring and terminal commands
+│   ├── config.py         # Environment-backed settings
+│   ├── core/             # Agent loop and tool registry
+│   ├── infrastructure/   # Logging and safe path handling
+│   ├── services/         # Memory, sessions, permissions, and RAG
+│   └── tools/            # Local and external tool integrations
 ├── tests/                # Automated tests
-├── main.py               # Interactive application entry point
-├── config.py             # Environment-backed configuration
+├── main.py               # Backward-compatible CLI entry point
 ├── Dockerfile            # TalhaGPT container image
 ├── docker-compose.yml    # TalhaGPT and Ollama services
 └── requirements.txt      # Runtime dependencies

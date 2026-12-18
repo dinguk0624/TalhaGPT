@@ -1,8 +1,11 @@
-# modules/image_gen.py
+"""Optional local image-generation tool."""
 import os
+
+from ..infrastructure.logging import get_logger
 
 pipe = None
 device = None
+logger = get_logger(__name__)
 
 
 def init_image_pipeline():
@@ -18,12 +21,12 @@ def init_image_pipeline():
         device = "cuda"
         dtype = torch.float16
         variant = "fp16"
-        print("[Görsel Modülü]: CUDA bulundu → SDXL Turbo GPU (fp16) üzerine yükleniyor...")
+        logger.info("CUDA detected; loading SDXL Turbo on GPU with fp16")
     else:
         device = "cpu"
         dtype = torch.float32
         variant = None
-        print("[Görsel Modülü]: CUDA bulunamadı → CPU kullanılacak (çok yavaş olabilir).")
+        logger.info("CUDA unavailable; using CPU for image generation")
 
     pipe = AutoPipelineForText2Image.from_pretrained(
         "stabilityai/sdxl-turbo",
@@ -40,7 +43,7 @@ def generate_image(prompt: str) -> str:
 
     try:
         init_image_pipeline()
-        print(f"[Görsel Modülü]: '{prompt}' için görsel çiziliyor ({device})...")
+        logger.info("Generating image on %s", device)
 
         # SDXL Turbo: 1-2 step fast generation
         image = pipe(
@@ -58,5 +61,6 @@ def generate_image(prompt: str) -> str:
 
         abs_path = os.path.abspath(filename)
         return f"[Başarılı]: Görsel üretildi → {abs_path}"
-    except Exception as e:
-        return f"[Görsel Hatası]: {e}"
+    except Exception:
+        logger.exception("Image generation failed")
+        return "[Görsel Hatası]: Görsel üretilemedi."

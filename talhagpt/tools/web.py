@@ -1,10 +1,12 @@
-# modules/web.py
+"""Web search and safe public webpage retrieval tools."""
 import ipaddress
 import socket
 from urllib.parse import urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
+from ..infrastructure.logging import get_logger
+
 try:
     from duckduckgo_search import DDGS
 except ImportError:  # package renamed to `ddgs` in recent releases
@@ -12,6 +14,7 @@ except ImportError:  # package renamed to `ddgs` in recent releases
 
 
 _BLOCKED_HOSTS = {"localhost", "localhost.localdomain"}
+logger = get_logger(__name__)
 
 
 def _is_safe_url(url: str) -> bool:
@@ -62,6 +65,7 @@ def web_search(query: str) -> str:
             return "Arama sonucunda bilgi bulunamadı."
         return "\n\n---\n\n".join(results)
     except Exception:
+        logger.exception("Web search failed")
         return "Arama yapılırken bir hata oluştu."
 
 
@@ -109,6 +113,8 @@ def fetch_web_page(url: str) -> str:
 
         return f"Sayfa Başlığı: {title}\nİçerik Özeti: {content[:500]}"
     except requests.RequestException:
+        logger.exception("Webpage request failed")
         return "Web sayfası okunamadı: İstek başarısız oldu."
     except Exception:
+        logger.exception("Unexpected webpage fetch failure")
         return "Web sayfası okunamadı: Beklenmeyen bir hata oluştu."

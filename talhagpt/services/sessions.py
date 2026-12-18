@@ -1,4 +1,3 @@
-# modules/sessions.py
 """Multiple named conversation sessions on disk."""
 
 from __future__ import annotations
@@ -9,9 +8,12 @@ import re
 import time
 from datetime import datetime
 
-from modules.memory import ConversationMemory
+from ..infrastructure.logging import get_logger
+from .conversation_memory import ConversationMemory
 
-PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+logger = get_logger(__name__)
+
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SESSIONS_DIR = os.path.join(PROJECT_ROOT, "data", "sessions")
 INDEX_PATH = os.path.join(SESSIONS_DIR, "index.json")
 LEGACY_MEMORY = os.path.join(PROJECT_ROOT, "data", "conversation_memory.json")
@@ -47,8 +49,9 @@ class SessionStore:
                 data = json.load(file)
             if isinstance(data, dict) and isinstance(data.get("sessions"), list):
                 return data
+            logger.warning("Ignoring invalid session index in %s", self.index_path)
         except (OSError, json.JSONDecodeError):
-            pass
+            logger.exception("Failed to load session index from %s", self.index_path)
         return {"current": "", "sessions": []}
 
     def _save_index(self) -> None:
@@ -71,6 +74,7 @@ class SessionStore:
             try:
                 os.replace(LEGACY_MEMORY, dest)
             except OSError:
+                logger.exception("Failed to migrate legacy conversation memory")
                 return
         self._index.setdefault("sessions", []).insert(
             0,

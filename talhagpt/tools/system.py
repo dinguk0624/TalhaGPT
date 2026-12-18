@@ -1,4 +1,4 @@
-# modules/system.py
+"""System resource information tool."""
 import os
 
 import psutil

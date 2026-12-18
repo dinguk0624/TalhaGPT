@@ -3,6 +3,10 @@ import os
 import tempfile
 from typing import Any
 
+from ..infrastructure.logging import get_logger
+
+logger = get_logger(__name__)
+
 
 class ConversationMemory:
     """Persistent conversation memory for TalhaGPT."""
@@ -31,8 +35,10 @@ class ConversationMemory:
                 if isinstance(m, dict) and isinstance(m.get("role"), str)
             ]
             self._trim_history()
-        except Exception as error:
-            print(f"[Memory] Failed to load memory: {error}")
+        except (OSError, json.JSONDecodeError, ValueError):
+            logger.exception(
+                "Failed to load conversation memory from %s", self.file_path
+            )
             self.history = []
 
     def _save(self) -> None:
@@ -53,10 +59,15 @@ class ConversationMemory:
                 os.fsync(file.fileno())
             os.replace(temporary_path, self.file_path)
             temporary_path = None
-        except Exception as error:
+        except Exception:
             if temporary_path and os.path.exists(temporary_path):
-                os.remove(temporary_path)
-            print(f"[Memory] Failed to save memory: {error}")
+                try:
+                    os.remove(temporary_path)
+                except OSError:
+                    logger.warning(
+                        "Failed to remove temporary memory file %s", temporary_path
+                    )
+            logger.exception("Failed to save conversation memory to %s", self.file_path)
 
     def add_message(self, role: str, content: str = "", **kwargs: Any) -> None:
         if role == "tool":
