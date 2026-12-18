@@ -15,6 +15,7 @@ talhagpt/
   config.py              # Environment-backed application settings and prompt
   core/                  # Agent loop and tool contracts
   infrastructure/        # Logging and safe project-path resolution
+  providers/             # Ollama, OpenAI-compatible, and Anthropic model adapters
   services/              # Conversation memory, sessions, permissions, and RAG
   tools/                 # Tool adapters and tool catalog
 main.py                  # Script entry point retained for existing installs
@@ -26,6 +27,11 @@ registry contract rather than individual integrations. Tool implementations
 are adapters around local capabilities or external services; persistence and
 retrieval remain in services. Shared filesystem safety and logging live in
 infrastructure.
+
+The agent consumes a normalized provider protocol and tool-call format.
+Provider selection is configured with `AI_PROVIDER`; Ollama remains the local
+default, while OpenAI, Anthropic, and OpenAI-compatible endpoints use shared
+HTTP streaming adapters. Vision tools continue to use Ollama separately.
 
 ## Error handling
 

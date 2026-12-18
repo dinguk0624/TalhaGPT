@@ -22,11 +22,28 @@ def _read_version() -> str:
 VERSION = _read_version()
 
 # ============================================================
-# MODEL CONFIGURATION
+# MODEL PROVIDERS
 # ============================================================
 
-MODEL_NAME = os.getenv("MODEL_NAME", "qwen3:8b")
+AI_PROVIDER = (
+    os.getenv("AI_PROVIDER", "ollama").strip().casefold().replace("-", "_")
+)
+if AI_PROVIDER == "claude":
+    AI_PROVIDER = "anthropic"
+
+_DEFAULT_MODELS = {
+    "ollama": "qwen3:8b",
+}
+MODEL_NAME = os.getenv("MODEL_NAME", _DEFAULT_MODELS.get(AI_PROVIDER, "")).strip()
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
+OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip()
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
+ANTHROPIC_BASE_URL = os.getenv(
+    "ANTHROPIC_BASE_URL", "https://api.anthropic.com"
+).strip()
+OPENAI_COMPATIBLE_BASE_URL = os.getenv("OPENAI_COMPATIBLE_BASE_URL", "").strip()
+OPENAI_COMPATIBLE_API_KEY = os.getenv("OPENAI_COMPATIBLE_API_KEY", "").strip()
 VISION_MODEL = os.getenv("VISION_MODEL", "llava")
 
 # ============================================================

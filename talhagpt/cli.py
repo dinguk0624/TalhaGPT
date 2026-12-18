@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from .config import (
+    AI_PROVIDER,
     ENABLE_VOICE,
     MODEL_NAME,
     OLLAMA_HOST,
@@ -81,12 +82,13 @@ class TalhaGPTCLI:
 
     def _show_welcome(self) -> None:
         logger.info(
-            "Starting TalhaGPT %s with model: %s on %s",
+            "Starting TalhaGPT %s with provider %s and model %s",
             VERSION,
+            AI_PROVIDER,
             MODEL_NAME,
-            OLLAMA_HOST,
         )
         print(f"\n🤖 TalhaGPT v{VERSION}")
+        print(f"   Provider: {AI_PROVIDER}")
         print(f"   Model: {MODEL_NAME}")
         print(f"   Vision: {VISION_MODEL}")
         if self.sessions is not None:
@@ -150,9 +152,11 @@ class TalhaGPTCLI:
 
     def _show_status(self) -> None:
         print(f"TalhaGPT v{VERSION}")
+        print(f"Provider: {AI_PROVIDER}")
         print(f"Model: {MODEL_NAME}")
         print(f"Vision: {VISION_MODEL}")
-        print(f"Host:  {OLLAMA_HOST}")
+        if AI_PROVIDER == "ollama":
+            print(f"Host:  {OLLAMA_HOST}")
         print(f"Tool confirm: {REQUIRE_TOOL_CONFIRM}")
         if self.sessions is not None:
             print(
@@ -311,6 +315,10 @@ def create_application() -> TalhaGPTCLI | None:
             require_confirm=REQUIRE_TOOL_CONFIRM,
             permissions=permissions,
         )
+    except ValueError as error:
+        logger.exception("Application configuration is invalid")
+        print(f"[Configuration Error]: {error}")
+        return None
     except Exception:
         logger.exception("Application services could not be initialized")
         return None

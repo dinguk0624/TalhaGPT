@@ -2,14 +2,14 @@ import json
 import re
 from typing import Callable
 
-import ollama
-
-from ..config import OLLAMA_HOST, REQUIRE_TOOL_CONFIRM, SYSTEM_PROMPT
+from ..config import REQUIRE_TOOL_CONFIRM, SYSTEM_PROMPT
 from ..infrastructure.logging import get_logger
+from ..providers.base import ModelProvider, ToolCall
+from ..providers.factory import create_provider
 
 logger = get_logger(__name__)
 
-OLLAMA_OPTIONS = {
+GENERATION_OPTIONS = {
     "num_ctx": 4096,
     "num_predict": 1024,
     "temperature": 0.7,
@@ -17,7 +17,6 @@ OLLAMA_OPTIONS = {
     "repeat_penalty": 1.3,
 }
 
-KEEP_ALIVE = "30m"
 MAX_HISTORY_MSG_CHARS = 2000
 
 RESTRICTED_TOOLS = frozenset({"launch_app", "capture_screen"})
@@ -83,12 +82,13 @@ class Agent:
         on_confirm: Callable[[str, dict], bool] | None = None,
         require_confirm: bool | None = None,
         permissions=None,
+        provider: ModelProvider | None = None,
     ):
         self.model_name = model_name
         self.tool_registry = tool_registry
         self.max_steps = max_steps
         self.memory = memory
-        self.client = ollama.Client(host=OLLAMA_HOST)
+        self.provider = provider or create_provider(model_name=model_name)
         self.tool_output_max_chars = 6000
         self.on_confirm = on_confirm
         self.permissions = permissions
@@ -212,32 +212,16 @@ class Agent:
         on_token: Callable[[str], None] | None = None,
         use_tools: bool = True,
     ):
-        kwargs = {
-            "model": self.model_name,
-            "messages": messages,
-            "stream": True,
-            "options": OLLAMA_OPTIONS,
-            "keep_alive": KEEP_ALIVE,
-        }
-        if use_tools:
-            kwargs["tools"] = self.tool_registry.get_schemas()
-
-        stream = self.client.chat(**kwargs)
-
+        tools = self.tool_registry.get_schemas() if use_tools else []
         accumulated = ""
         thinking_acc = ""
-        tool_calls = []
-        raw_message = None
+        tool_calls: list[ToolCall] = []
         repeat_hits = 0
         last_delta = ""
 
-        for chunk in stream:
-            raw_message = chunk.message
-            piece = raw_message.content or ""
-            thinking_piece = getattr(raw_message, "thinking", None) or ""
-
-            accumulated, delta = self._delta(accumulated, piece)
-            thinking_acc, _think_delta = self._delta(thinking_acc, thinking_piece)
+        for chunk in self.provider.stream(messages, tools, GENERATION_OPTIONS):
+            accumulated, delta = self._delta(accumulated, chunk.content)
+            thinking_acc, _think_delta = self._delta(thinking_acc, chunk.thinking)
 
             visible = delta
             if not visible and not accumulated and _think_delta:
@@ -255,13 +239,13 @@ class Agent:
                 if on_token is not None:
                     on_token(visible)
 
-            if use_tools and raw_message.tool_calls:
-                tool_calls = list(raw_message.tool_calls)
+            if chunk.tool_calls:
+                tool_calls = list(chunk.tool_calls)
 
         if not accumulated.strip() and thinking_acc.strip():
             accumulated = thinking_acc
 
-        return accumulated, tool_calls, raw_message
+        return accumulated, tool_calls
 
     def _execute_tool(self, tool_name: str, arguments: dict) -> str:
         decision = "allow"
@@ -326,7 +310,7 @@ class Agent:
                 "Agent step %s/%s (tools=%s)", step + 1, self.max_steps, use_tools
             )
             try:
-                content, tool_calls, raw_message = self._stream_chat(
+                content, tool_calls = self._stream_chat(
                     messages, on_token=on_token, use_tools=use_tools
                 )
             except Exception:
@@ -348,25 +332,30 @@ class Agent:
 
             use_tools = True
 
-            if raw_message is not None:
-                messages.append(raw_message)
-            else:
-                messages.append(
-                    {
-                        "role": "assistant",
-                        "content": content,
-                        "tool_calls": tool_calls,
-                    }
-                )
+            messages.append(
+                {
+                    "role": "assistant",
+                    "content": content,
+                    "tool_calls": [
+                        {
+                            "id": call.id,
+                            "name": call.name,
+                            "arguments": call.arguments,
+                        }
+                        for call in tool_calls
+                    ],
+                }
+            )
 
             for tool_call in tool_calls:
-                tool_name = tool_call.function.name
-                arguments = self._parse_arguments(tool_call.function.arguments)
+                tool_name = tool_call.name
+                arguments = tool_call.arguments
                 result = self._execute_tool(tool_name, arguments)
                 messages.append(
                     {
                         "role": "tool",
                         "tool_name": tool_name,
+                        "tool_call_id": tool_call.id,
                         "content": self._limit_tool_output(result),
                     }
                 )
